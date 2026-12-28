@@ -182,9 +182,17 @@ always @ (posedge clk or negedge rst_n) begin
 			if (!(fd_cir_is_uop && fd_cir_uop_atomic)) begin
 				rvfm_xm_pc <= d_pc;
 			end
+			// (ZeroHazard: a correctly predicted taken branch makes no jump
+			// request; decode moves the PC to the BTB target, so report that.
+			// Only for conditional branches: if the BTB tags anything else,
+			// the monitor reports the fall-through PC and pc_fwd catches the
+			// wrong redirect. This also keeps the insn checks from having to
+			// prove deep BTB invariants.)
 			rvfm_xm_pc_next <=
 				f_jump_now        ? f_jump_target            :
 				rvfm_x_saw_f_jump ? rvfm_x_saw_f_jump_target :
+				x_branch_was_predicted && (d_branchcond == BCOND_ZERO || d_branchcond == BCOND_NZERO) ?
+				                    d_btb_target_addr        :
 				                    d_pc + (fd_cir_raw[1:0] == 2'b11 ? 32'h4 : 32'h2);
 		end
 	end
