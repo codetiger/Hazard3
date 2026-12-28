@@ -54,7 +54,8 @@ always @ (posedge clk or negedge rst_n) begin
 		if (!x_stall) begin
 			// X instruction squashed by any trap, as it's in the branch
 			// shadow.
-			rvfm_m_valid <= |df_cir_use && !(m_trap_enter_vld && m_trap_enter_rdy);
+			// (ZeroHazard: the predicted-branch refetch is not a retirement, as x_instr_ret.)
+			rvfm_m_valid <= |df_cir_use && !x_predbranch_refetch && !(m_trap_enter_vld && m_trap_enter_rdy);
 			rvfm_m_instr <= {fd_cir_raw[31:16] & {16{df_cir_use[1]}}, fd_cir_raw[15:0]};
 		end else if (!m_stall) begin
 			rvfm_m_valid <= 1'b0;

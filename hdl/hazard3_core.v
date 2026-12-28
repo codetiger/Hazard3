@@ -945,6 +945,13 @@ assign x_btb_set = |BRANCH_PREDICTOR && (
 	(d_branchcond == BCOND_NZERO || d_branchcond == BCOND_ZERO)
 );
 
+// Decode issues a branch-to-self when a 32-bit instruction has only one half
+// tagged as a predicted branch (partial_predicted_branch in hazard3_decode.v, same
+// expression): the instruction is refetched and runs again. This refetch is not a
+// retirement. Also clear the BTB on it: otherwise the refetch is tagged again and
+// the core livelocks (ZeroHazard fix, Wren6991/Hazard3#55).
+wire x_predbranch_refetch = |BRANCH_PREDICTOR && !d_starved && fd_cir_is_32bit && ^fd_cir_predbranch;
+
 assign x_btb_clear = d_fence_i || (m_trap_enter_vld && m_trap_enter_rdy) || (|BRANCH_PREDICTOR && (
 	|fd_cir_predbranch && x_jump_req_unchecked
 ));
@@ -1131,7 +1138,7 @@ wire x_except_counts_as_retire =
 	x_except == EXCEPT_ECALL_M ||
 	x_except == EXCEPT_ECALL_U;
 
-assign x_instr_ret = |df_cir_use && (x_except == EXCEPT_NONE || x_except_counts_as_retire);
+assign x_instr_ret = |df_cir_use && !x_predbranch_refetch && (x_except == EXCEPT_NONE || x_except_counts_as_retire);
 
 assign m_dphase_in_flight = xm_memop != MEMOP_NONE && xm_memop != MEMOP_AMO;
 
