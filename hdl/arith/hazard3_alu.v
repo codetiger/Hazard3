@@ -42,8 +42,9 @@ wire [W_DATA-1:0] sum  = op_a_shifted + op_b_inv + {{W_DATA-1{1'b0}}, sub};
 wire [W_DATA-1:0] op_xor = op_a ^ op_b;
 
 wire cmp_is_unsigned = aluop == ALUOP_LTU ||
-	|EXTENSION_ZBB && aluop == ALUOP_MAXU ||
-	|EXTENSION_ZBB && aluop == ALUOP_MINU;
+	// amominu.w and amomaxu.w need these without Zbb, too. (ZeroHazard fix.)
+	(|EXTENSION_ZBB || |EXTENSION_A) && aluop == ALUOP_MAXU ||
+	(|EXTENSION_ZBB || |EXTENSION_A) && aluop == ALUOP_MINU;
 
 wire lt = op_a[W_DATA-1] == op_b[W_DATA-1] ? sum[W_DATA-1]  :
           cmp_is_unsigned                  ? op_b[W_DATA-1] : op_a[W_DATA-1] ;
