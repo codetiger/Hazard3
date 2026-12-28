@@ -946,7 +946,7 @@ assign x_btb_set = |BRANCH_PREDICTOR && (
 );
 
 assign x_btb_clear = d_fence_i || (m_trap_enter_vld && m_trap_enter_rdy) || (|BRANCH_PREDICTOR && (
-	x_branch_was_predicted && x_jump_req_unchecked
+	|fd_cir_predbranch && x_jump_req_unchecked
 ));
 
 assign x_btb_set_src_addr = d_pc;
