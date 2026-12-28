@@ -454,7 +454,13 @@ if (EXTENSION_ZCMP) begin: have_uop_ctr
 			uop_ctr_r <= 4'h0;
 		end else begin
 			uop_ctr_r <= uop_ctr_nxt;
+		end
+	end
 `ifdef HAZARD3_ASSERTIONS
+	// Separate from the counter's block, as Yosys async2sync does not support
+	// assertions in a process with an asynchronous reset.
+	always @ (posedge clk) begin
+		if (rst_n) begin
 			assert(in_uop_seq || uop_ctr_r == 4'h0);
 			assert(in_uop_seq || zcmp_ls_reg == 5'h01);
 			assert(in_uop_seq || !uop_atomic);
@@ -463,9 +469,9 @@ if (EXTENSION_ZCMP) begin: have_uop_ctr
 				assert(in_uop_seq);
 				assert(instr_out_uop_stall || uop_ctr_nxt == 4'h0);
 			end
-`endif
 		end
 	end
+`endif
 end else begin: no_uop_ctr
 	assign uop_ctr = 4'h0;
 end
