@@ -229,7 +229,9 @@ end
 `ifdef HAZARD3_ASSERTIONS
 always @ (posedge clk) if (rst_n) begin
 	if (~|fd_cir_vld)            assert(!fd_cir_is_uop);
-	if (fd_cir_uop_no_pc_update) assert(fd_cir_is_uop);
+	// The flag is meaningless while CIR is empty. Its uses all require either
+	// fd_cir_is_uop or a non-starved decode stage.
+	if (|fd_cir_vld && fd_cir_uop_no_pc_update) assert(fd_cir_is_uop);
 	if (fd_cir_uop_nonfinal)     assert(fd_cir_is_uop);
 	if ($past(df_uop_clear))     assert(!fd_cir_is_uop);
 	// Important to avoid spurious PC updates following a trap on the final
