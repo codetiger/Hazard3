@@ -314,9 +314,12 @@ wire btb_match_word = |BRANCH_PREDICTOR && btb_valid && (
 // Catch case where predicted-taken branch instruction extends into next word:
 wire btb_src_overhanging    = btb_src_size && btb_src_addr[1];
 
-// Suppress case where we have jumped immediately after a word-aligned halfword-sized
-// branch, and the jump target went into fetch_addr due to an address-phase hold:
-wire btb_jumped_beyond      = !btb_src_size && !btb_src_addr[1] && !mem_aph_hwvld[0];
+// Suppress case where we have jumped past the start of a word-aligned branch,
+// and the jump target went into fetch_addr due to an address-phase hold. For a
+// halfword-sized branch we jumped beyond it; for a word-sized branch we jumped
+// into its second halfword, which is a different instruction (ZeroHazard fix,
+// Wren6991/Hazard3#55): the prediction does not apply, so don't tag it either.
+wire btb_jumped_beyond      = !btb_src_addr[1] && !mem_aph_hwvld[0];
 
 wire btb_match_current_addr = btb_match_word && !btb_src_overhanging && !btb_jumped_beyond;
 wire btb_match_next_addr    = btb_match_word && btb_src_overhanging;
@@ -480,7 +483,7 @@ always @ (posedge clk or negedge rst_n) begin
 				};
 			end
 			mem_data_predbranch <=
-				|BRANCH_PREDICTOR && btb_match_word ? (
+				|BRANCH_PREDICTOR && btb_match_word && !btb_jumped_beyond ? (
 					btb_src_addr[1] ? 2'b10 :
 					btb_src_size    ? 2'b11 : 2'b01
 				) :
