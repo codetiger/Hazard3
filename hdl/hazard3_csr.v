@@ -1597,15 +1597,15 @@ always @ (posedge clk) begin
 	//
 	// - Except -> IRQ: would need to re-set mstatus.mie first, shouldn't happen
 	//
-	// Sole exclusion is mret. We can return from an interrupt/exception and take
-	// a new interrupt on the next cycle.
+	// Exclusions are mret, and the refetch after a PMP write, which isn't a trap
+	// either. We can take a new interrupt on the cycle after both.
 
-	if ($past(trap_enter_vld && trap_enter_rdy && except != EXCEPT_MRET))
+	if ($past(trap_enter_vld && trap_enter_rdy && except != EXCEPT_MRET && except != EXCEPT_REFETCH))
 		assert(!(trap_enter_vld && trap_enter_rdy));
 
-	// Just to stress that this is the the only case:
+	// Just to stress that these are the only cases:
 	if (trap_enter_vld && trap_enter_rdy && $past(trap_enter_vld && trap_enter_rdy))
-		assert($past(except == EXCEPT_MRET));
+		assert($past(except == EXCEPT_MRET || except == EXCEPT_REFETCH));
 
 	if (rst_n && $past(trap_enter_vld && !trap_enter_rdy && !trap_is_irq)) begin
 		// Exception which didn't go through should not disappear
