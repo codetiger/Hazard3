@@ -688,6 +688,18 @@ end
 `ifdef HAZARD3_ASSERTIONS
 // Assertions for above block, extracted to avoid making assertions
 // reset-sensitive (limitation of yosys-smtbmc)
+
+// Whether a PMP failure sent the AMO to its fault phase. The failure is not
+// visible during that phase, as the AMO is no longer requesting an access.
+reg prop_amo_pmp_fail = 1'b0;
+always @ (posedge clk) begin
+	if (!rst_n) begin
+		prop_amo_pmp_fail <= 1'b0;
+	end else if (x_amo_phase != 3'h4) begin
+		prop_amo_pmp_fail <= x_loadstore_pmp_fail;
+	end
+end
+
 always @ (posedge clk) if (rst_n) begin
 	if (|EXTENSION_A && d_memop_is_amo && (
 		x_amo_bus_phase_done ||
@@ -699,9 +711,9 @@ always @ (posedge clk) if (rst_n) begin
 			assert(x_amo_phase == 3'h0 || x_amo_phase == 3'h2 || x_amo_phase == 3'h4);
 			// The fault phase only holds when we have a misaligned AMO directly behind
 			// a regular memory access that subsequently excepts, and the AMO has gone
-			// straight to fault phase due to misalignment.
+			// straight to fault phase due to misalignment or a PMP failure.
 			if (x_amo_phase == 3'h4)
-				assert(x_unaligned_addr);
+				assert(x_unaligned_addr || prop_amo_pmp_fail);
 		end else if (x_stall_on_raw || x_stall_on_exclusive_overlap || m_trap_enter_soon) begin
 			assert(x_amo_phase == 3'h0);
 		end else if (x_amo_phase == 3'h4) begin
@@ -736,17 +748,19 @@ always @ (posedge clk) if (rst_n) begin
 	if (x_amo_phase == 3'h4)
 		assert(!x_stall || m_stall);
 	// ..the only way to reach AMO error phase without stage 3 clearing out should
-	// be an unaligned AMO address, which goes straight to error phase.
+	// be an unaligned AMO address or a PMP failure, which go straight to error
+	// phase.
 	if (x_amo_phase == 3'h4 && m_stall)
-		assert(x_unaligned_addr);
+		assert(x_unaligned_addr || prop_amo_pmp_fail);
 	// Should be impossible to get an unaligned address in the write address
 	// phase, since it would be picked up in the read address phase
 	if (x_amo_phase == 3'h2)
 		assert(!x_unaligned_addr);
 	// Error phase is either due to a bus response, or a misaligned address.
-	// Neither of these are write-address-phase.
+	// Neither of these are write-address-phase. A PMP failure can be, if the
+	// region is readable but not writable.
 	if (x_amo_phase == 3'h4)
-		assert($past(x_amo_phase) != 3'h2);
+		assert($past(x_amo_phase) != 3'h2 || prop_amo_pmp_fail);
 	// Make sure M is unstalled for passing store data through in phase 2
 	if (x_amo_phase == 3'h2)
 		assert(!m_stall);
