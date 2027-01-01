@@ -689,10 +689,16 @@ assign cir_err = {
 	buf_contents[0 * W_SLOT + SLOT_ERR_BIT]
 };
 
+// An instruction whose fetch failed is not the branch which the predictor
+// remembers. If it were treated as one, the PC would move to the predicted
+// target (or the instruction would be refetched) under the instruction fault,
+// and the fault would save the wrong mepc.
+wire cir_fetch_failed = cir_err[0] || (cir_is_32bit && cir_err[1]);
+
 assign cir_predbranch = {
 	buf_contents[1 * W_SLOT + SLOT_PREDBRANCH_BIT],
 	buf_contents[0 * W_SLOT + SLOT_PREDBRANCH_BIT]
-};
+} & {2{!cir_fetch_failed}};
 
 assign cir_break_any = buf_contents[0 * W_SLOT + SLOT_BREAK_ANY_BIT] && |cir_vld;
 
